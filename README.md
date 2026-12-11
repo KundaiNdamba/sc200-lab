@@ -72,14 +72,7 @@ The lab began on **Office 365 E5**, which does **not** include Defender for Endp
 | Defender for Cloud workload plans | No | Azure subscription; billed per resource |
 | Security Copilot | Check current inclusion | SCU capacity; verify current allocation |
 
-To check what a tenant really has, run:
-
-```powershell
-Connect-MgGraph -Scopes "Organization.Read.All"
-Get-MgSubscribedSku | Select SkuPartNumber, CapabilityStatus, ConsumedUnits
-```
-
-`SPE_E5` is Microsoft 365 E5. `ENTERPRISEPREMIUM` is Office 365 E5.
+To check what a tenant really has, open the **Microsoft 365 admin center > Billing > Your products** (or the **Entra admin center > Entra ID > Licenses > All products**) and read the product name exactly: **Microsoft 365 E5** versus **Office 365 E5**. Then open a licensed user's **Licenses** tab and confirm the service plans you need (for example Microsoft Defender for Endpoint Plan 2) are present and switched on, and that the subscription status is **Active**, not expired or in a grace state.
 
 ## Least-privilege persona model
 
@@ -103,29 +96,15 @@ Principles applied throughout:
 - Use managed identities or scoped service principals for automation, never personal connections.
 - Four permission planes exist and do not substitute for each other: **Entra roles**, **Azure RBAC** (Sentinel, Logic Apps), **Defender XDR unified RBAC**, and **Purview role groups**.
 
-Persona creation script (passwords are prompted, never stored):
+Persona creation (portal only):
 
-```powershell
-Connect-MgGraph -Scopes "User.ReadWrite.All","Organization.Read.All"
-$domain = (Get-MgOrganization).VerifiedDomains | Where IsDefault | Select -Expand Name
-$sku    = (Get-MgSubscribedSku | Where SkuPartNumber -eq "SPE_E5").SkuId
-$personas = @(
-  @{ upn="soc-t1"; name="SOC T1 Analyst" },
-  @{ upn="soc-t2"; name="SOC T2 Analyst" },
-  @{ upn="soc-eng"; name="SOC Detection Engineer" },
-  @{ upn="soc-hunter"; name="SOC Threat Hunter" },
-  @{ upn="compliance-investigator"; name="Compliance Investigator" },
-  @{ upn="victim-user"; name="Lab Victim User" }
-)
-foreach ($p in $personas) {
-  $pw = Read-Host "Temporary password for $($p.upn)" -AsSecureString
-  $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pw))
-  $u = New-MgUser -DisplayName $p.name -UserPrincipalName "$($p.upn)@$domain" -MailNickname $p.upn `
-        -AccountEnabled -UsageLocation "<2-letter country code>" `
-        -PasswordProfile @{ Password = $plain; ForceChangePasswordNextSignIn = $true }
-  Set-MgUserLicense -UserId $u.Id -AddLicenses @(@{ SkuId = $sku }) -RemoveLicenses @()
-}
-```
+1. Sign in to the **Entra admin center** as `lab-admin`. Go to **Entra ID > Users > All users > New user > Create new user**.
+2. On **Basics**, set the user principal name (for example `soc-t1`), a display name, and a password. Leave **Account enabled** ticked.
+3. On **Properties**, set **Usage location**. A license cannot be assigned without it.
+4. Skip the **Assignments** tab. Roles are assigned later so each can be active or eligible.
+5. Repeat for each persona, or use **Users > Bulk operations > Bulk create** with the downloadable CSV template. A CSV holds initial passwords, so keep it local, delete it afterwards, and never commit it.
+6. Assign licenses once instead of per user: **Entra ID > Groups > New group** (a security group such as `lab-soc-personas`), open it, go to **Licenses**, assign Microsoft 365 E5, then add the personas as members. Group-based licensing needs Entra ID P1 or higher. Confirm on one user's **Licenses** tab after a few minutes.
+7. Sign in to each account in its own browser profile and complete the forced password change and MFA registration.
 
 ## Cost guardrails
 
@@ -197,7 +176,7 @@ Each lab has the same shape: **goal**, **what was built**, **key steps**, **quer
 **Built:** seven identities, PIM eligible assignments for `soc-t2` and `soc-eng`, Defender unified RBAC custom roles (`SOC-T1-ReadOnly`, `SOC-T2-Response`, `SOC-Eng`), and Azure RBAC scoped to `rg-soc-lab`.
 
 **Key steps:**
-1. Create and license the personas (script above), register MFA in separate browser profiles.
+1. Create and license the personas (portal steps above), register MFA in separate browser profiles.
 2. Configure PIM (Entra admin center, Identity governance) with justification, MFA on activation, and short activation windows.
 3. Activate unified RBAC for the Endpoints and Security operations workloads, then create the custom roles.
 4. Create `rg-soc-lab` and assign Azure roles at that scope only.
@@ -246,28 +225,35 @@ Each lab has the same shape: **goal**, **what was built**, **key steps**, **quer
 **Built:** a Windows 10 VM onboarded by local script, device groups with different automation levels, ASR rules in audit mode, advanced features reviewed.
 
 **Key steps:**
-1. Snapshot the VM, then Settings > Endpoints > Device management > Onboarding (Windows 10 and 11, Local Script), run the `.cmd` as administrator, confirm `Get-Service Sense` is `Running`.
+1. Snapshot the VM, then Settings > Endpoints > Device management > Onboarding (Windows 10 and 11, Local Script), run the `.cmd` as administrator, confirm in **Services** (`services.msc`) that *Windows Defender Advanced Threat Protection Service* is **Running**.
 2. Run the detection test command shown on the onboarding page and confirm the alert.
 3. Create device groups (`Lab-Workstations`, `Lab-Servers`), set different automation levels, tag the VM, test ordering.
 4. Apply ASR rules in audit mode (below), then review Advanced features and automated attack disruption settings.
 5. In unified RBAC, scope `SOC-T2-Response` to these device groups.
 
-**Commands (ASR audit mode on a standalone VM):**
+**ASR in audit mode on a standalone VM (no scripting):**
 
-```powershell
-$rules = @(
- "9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2",  # Block credential stealing from LSASS
- "be9ba2d9-53ea-4cdc-84e5-9b1eeee46550",  # Block executable content from email client and webmail
- "d4f940ab-401b-4efc-aadc-ad5f3c50688a"   # Block all Office apps from creating child processes
-)
-Add-MpPreference -AttackSurfaceReductionRules_Ids $rules -AttackSurfaceReductionRules_Actions AuditMode,AuditMode,AuditMode
-Get-MpPreference | Select AttackSurfaceReductionRules_Ids, AttackSurfaceReductionRules_Actions
-```
+On Windows 10 Pro or Enterprise, use the Local Group Policy Editor:
 
-Confirm the rule GUIDs against Microsoft's ASR rules reference before relying on them. Events: 1122 (audited) and 1121 (blocked) in `Microsoft-Windows-Windows Defender/Operational`; in hunting, `DeviceEvents | where ActionType startswith "Asr"`.
+1. In the VM, press Win+R and run `gpedit.msc`.
+2. Go to **Computer Configuration > Administrative Templates > Windows Components > Microsoft Defender Antivirus > Microsoft Defender Exploit Guard > Attack Surface Reduction**.
+3. Open **Configure Attack surface reduction rules**, select **Enabled**, then click **Show...** beside the options.
+4. Add one row per rule: the rule's GUID as **Value name**, and **2** as **Value** (0 = disabled, 1 = block, 2 = audit).
+
+| Rule | GUID |
+|---|---|
+| Block credential stealing from the Windows local security authority subsystem (lsass.exe) | `9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2` |
+| Block executable content from email client and webmail | `be9ba2d9-53ea-4cdc-84e5-9b1eeee46550` |
+| Block all Office applications from creating child processes | `d4f940ab-401b-4efc-aadc-ad5f3c50688a` |
+
+Confirm the GUIDs against Microsoft's ASR rules reference before relying on them.
+
+5. Click OK, then restart the VM or let policy refresh.
+
+Verify without a shell: open **Event Viewer > Applications and Services Logs > Microsoft > Windows > Windows Defender > Operational** and look for event **1122** (audited) or **1121** (blocked). In the Defender portal, run `DeviceEvents | where ActionType startswith "Asr"` in advanced hunting.
 
 **Gotchas:**
-- A standalone VM onboarded by local script usually cannot receive ASR policy from the portal (policy delivery needs Intune or security settings management), so the PowerShell route is used here and the portal route is studied separately.
+- A standalone VM onboarded by local script usually cannot receive ASR policy from the portal (policy delivery needs Intune or security settings management), so the local Group Policy editor is used here and the portal route is studied separately.
 - Device group matching is in order; unmatched devices fall to the default group.
 - Always audit before block.
 
@@ -275,7 +261,7 @@ Confirm the rule GUIDs against Microsoft's ASR rules reference before relying on
 - [ ] Device in Assets > Devices
 - [ ] Detection test alert
 - [ ] Device groups with automation levels
-- [ ] `Get-MpPreference` output
+- [ ] Group Policy ASR setting and an audit event (ID 1122)
 
 **Reflection:** what does each automation level do to remediation, and where does an approval request appear?
 
@@ -295,20 +281,13 @@ DeviceProcessEvents | take 10
 
 **Pending:** AMA with data collection rules, Syslog and CEF, Windows Security Events, threat indicators, custom tables with DCR transformations.
 
-**Why pending:** Azure Monitor Agent runs only on Azure VMs or Azure Arc-enabled servers. A VMware VM must be Arc-enabled first. Interactive onboarding failed with Entra error 530035 (see the [troubleshooting log](#troubleshooting-log)), and the planned fix is a scoped service principal:
+**Why pending:** Azure Monitor Agent runs only on Azure VMs or Azure Arc-enabled servers, so a VMware VM must be Arc-enabled first. Interactive onboarding failed with Entra error 530035 (see the [troubleshooting log](#troubleshooting-log)). The planned fix is a scoped service principal, created in the portal:
 
-```bash
-az ad sp create-for-rbac --name sp-arc-onboard \
-  --role "Azure Connected Machine Onboarding" \
-  --scopes /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/rg-soc-lab
-
-sudo azcmagent connect \
-  --service-principal-id "<appId>" --service-principal-secret "<secret>" \
-  --tenant-id "<tenant>" --subscription-id "<SUBSCRIPTION_ID>" \
-  --resource-group "rg-soc-lab" --location "<region>"
-```
-
-Delete the app registration after onboarding.
+1. **Entra admin center > Entra ID > App registrations > New registration.** Name it `sp-arc-onboard`, single tenant, no redirect URI.
+2. Open it, go to **Certificates & secrets > New client secret**, set a short expiry, and copy the secret value immediately. It is shown once and must never be committed.
+3. In the Azure portal, open `rg-soc-lab` > **Access control (IAM) > Add role assignment**, choose **Azure Connected Machine Onboarding**, and assign it to `sp-arc-onboard`. Scope it to the resource group only.
+4. Generate the onboarding command from **Azure Arc > Machines > Add/Create > Add a machine**, choosing the service principal option. The Arc agent installs on the Linux VM, which has no graphical installer, so this one step is a pasted command in the VM's terminal. If you want no shell at all, create the VM in Azure from the portal instead (billable, so deallocate it when idle), which skips Arc entirely.
+5. Delete the app registration and its secret after onboarding.
 
 **Key concepts:** the **DCR** (what to collect, where to send), the **DCR association** (which machine), and the **agent** (what collects) are three different things. CEF lands in `CommonSecurityLog`, generic Syslog in `Syslog`. Transformations run at ingestion and cannot recover dropped data. Defender XDR tables are queryable in advanced hunting without ingestion, and are ingested to extend retention, join with other sources, or alert from Sentinel.
 
