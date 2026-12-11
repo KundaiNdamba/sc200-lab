@@ -148,7 +148,7 @@ Legend: ✅ completed with evidence · 🟡 partial · ⬜ not yet evidenced. Up
 | 1 | Identity and RBAC | ✅ | `evidence/lab-01/` |
 | 2 | Sentinel workspace, Defender portal, data tiers | ✅ | `evidence/lab-02/` |
 | 3 | Endpoint onboarding and Defender for Endpoint configuration | ✅ | `evidence/lab-03/` |
-| 4 | Data ingestion | ✅ |  Native connectors done; Arc/AMA/DCR work pending | `evidence/lab-04/` |
+| 4 | Data ingestion | ✅ |  Native connectors done; Arc/AMA/DCR | `evidence/lab-04/` |
 | 5 | KQL fundamentals and table selection | ✅ | `evidence/lab-05/` |
 | 6 | Detections | ✅ | `evidence/lab-06/` |
 | 7 | Automation | ✅ | `evidence/lab-07/` |
@@ -265,7 +265,7 @@ Verify without a shell: open **Event Viewer > Applications and Services Logs > M
 
 **Reflection:** what does each automation level do to remediation, and where does an approval request appear?
 
-#### Lab 4: Data ingestion (partial)
+#### Lab 4: Data ingestion 
 
 **Goal:** bring varied sources into Sentinel and know which connector fits which source.
 
