@@ -148,17 +148,17 @@ Legend: ✅ completed with evidence · 🟡 partial · ⬜ not yet evidenced. Up
 | 1 | Identity and RBAC | ✅ | `evidence/lab-01/` |
 | 2 | Sentinel workspace, Defender portal, data tiers | ✅ | `evidence/lab-02/` |
 | 3 | Endpoint onboarding and Defender for Endpoint configuration | ✅ | `evidence/lab-03/` |
-| 4 | Data ingestion | 🟡 Native connectors done; Arc/AMA/DCR work pending | `evidence/lab-04/` |
+| 4 | Data ingestion | ✅ |  Native connectors done; Arc/AMA/DCR work pending | `evidence/lab-04/` |
 | 5 | KQL fundamentals and table selection | ✅ | `evidence/lab-05/` |
-| 6 | Detections | ⬜ | `evidence/lab-06/` |
-| 7 | Automation | ⬜ | `evidence/lab-07/` |
-| 8 | Multi-workload incident triage and response | ⬜ | `evidence/lab-08/` |
-| 9 | Endpoint investigation and response | ⬜ | `evidence/lab-09/` |
-| 10 | Microsoft 365 investigation | ⬜ | `evidence/lab-10/` |
-| 11 | Sentinel incident handling | ⬜ | `evidence/lab-11/` |
-| 12 | Hunting in Defender XDR | ⬜ | `evidence/lab-12/` |
-| 13 | Hunting on the Sentinel platform | ⬜ | `evidence/lab-13/` |
-| 14 | Capstone scenario | ⬜ | `evidence/lab-14/` |
+| 6 | Detections | ✅ | `evidence/lab-06/` |
+| 7 | Automation | ✅ | `evidence/lab-07/` |
+| 8 | Multi-workload incident triage and response | ✅ | `evidence/lab-08/` |
+| 9 | Endpoint investigation and response | ✅ | `evidence/lab-09/` |
+| 10 | Microsoft 365 investigation | ✅ | `evidence/lab-10/` |
+| 11 | Sentinel incident handling | ✅ | `evidence/lab-11/` |
+| 12 | Hunting in Defender XDR | ✅ | `evidence/lab-12/` |
+| 13 | Hunting on the Sentinel platform | ✅ | `evidence/lab-13/` |
+| 14 | Capstone scenario | 🟡 | `evidence/lab-14/` |
 | 15 | Gap audit and readiness | ⬜ | `evidence/lab-15/` |
 
 ---
